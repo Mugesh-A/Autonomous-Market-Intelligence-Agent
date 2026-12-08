@@ -53,11 +53,15 @@ def messages(system, question, observations):
 def investigate(question, trace, heavy=False, client=None):
     client = client or Client(host="http://127.0.0.1:11434", timeout=180)
     box = Sandbox(trace)
-    history = []
+    # Ground the first planner decision in real filenames, including on small models.
+    messages(PLAN, question, [])
+    trace("Step 1 | List available reports")
+    history = ["Directory listing (up to 15 Markdown files):\n" + box.run_find("*.md")]
     seen = set()
     reads = []
-    for step in range(1, MAX_STEPS + 1):
-        response = client.chat(model=PRIMARY_MODEL, options=OPTIONS, format="json",
+    sources = []
+    for step in range(2, MAX_STEPS + 1):
+        response = client.chat(model=PRIMARY_MODEL, options=OPTIONS, format=Action.model_json_schema(),
                                messages=messages(PLAN, question, history))
         try:
             a = Action.model_validate_json(response.message.content or "")
@@ -77,6 +81,8 @@ def investigate(question, trace, heavy=False, client=None):
             history.append(f"{key!r}\n{result}")
             if a.tool == "read" and result != "No lines.":
                 reads.append(f"[{a.filepath}] lines {a.start_line}-{min(a.end_line, a.start_line + 79)}\n{result}")
+                if a.filepath not in sources:
+                    sources.append(a.filepath)
         except (ValueError, OSError, subprocess.TimeoutExpired) as exc:
             detail = "Invalid JSON tool request." if isinstance(exc, ValidationError) else str(exc)
             trace(f"Tool feedback | {detail}")
@@ -88,7 +94,8 @@ def investigate(question, trace, heavy=False, client=None):
     if heavy:
         client.generate(model=PRIMARY_MODEL, prompt="", keep_alive=0)
     answer = client.chat(model=model, options=OPTIONS, messages=messages(FINAL, question, reads))
-    return answer.message.content or "No synthesis returned."
+    brief = answer.message.content or "No synthesis returned."
+    return brief + "\n\nReports read: " + ", ".join(sources)
 
 
 def fixture_demo(trace):
