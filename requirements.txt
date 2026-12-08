@@ -1,0 +1,10 @@
+Scrapy>=2.13,<3
+scrapy-playwright>=0.0.44,<1
+playwright>=1.51,<2
+markdownify>=1.1,<2
+beautifulsoup4>=4.12,<5
+ollama>=0.5,<1
+httpx>=0.27,<1
+pydantic>=2.7,<3
+rich>=13,<16
+psutil>=5.9,<9

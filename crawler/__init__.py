@@ -1,0 +1,1 @@
+"""Logistics document ingestion."""
